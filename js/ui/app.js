@@ -36,6 +36,7 @@ import { NEWS, VERSION } from '../version.js';
 import { getExerciseMeta, renderExerciseAnimation } from './animations.js';
 import {
   bindWatchInsightsEvents,
+  isValidLinkCode,
   refreshCoachInsights,
   renderTodayReadinessStrip,
   renderWatchInsightsSection,
@@ -44,7 +45,8 @@ import {
 import {
   WatchLiveClient,
   renderLiveWatchBanner,
-  renderLiveWatchOverlayHTML
+  renderLiveWatchOverlayHTML,
+  sendPlanToWatch
 } from './live_watch_ui.js';
 
 // =========================================================
@@ -383,6 +385,7 @@ function renderToday() {
         </div>`}
 
       <button type="button" id="btn-start-today" class="start-cta start-big">▶ Start ${minutes} min</button>
+      ${isValidLinkCode(state.watchSync?.linkCode || '') ? `<button type="button" id="btn-send-watch" class="btn btn-secondary btn-full">⌚ Start on Watch (put phone away)</button>` : ''}
 
       <div class="back-row" role="group" aria-label="Lower back today">
         <span>Lower back</span>
@@ -429,6 +432,33 @@ function renderToday() {
   on('[data-start-part]', (el) => launchLiveWorkout(workout, Number(el.dataset.startPart)));
   on('[data-swap]', (el) => openSwapModal(workout.blocks.flatMap((b) => b.items).find((it) => it.slotKey === el.dataset.swap)));
   on('#btn-start-today', () => launchLiveWorkout(workout));
+  on('#btn-send-watch', async () => {
+    const res = await sendPlanToWatch(state, {
+      dayId,
+      durationMin: state.settings.durationMin,
+      level: state.settings.phase,
+      backStatus: state.settings.backStatus,
+      segIndex: 0,
+      swaps: swapsForDay(dayId)
+    });
+    if (!res.ok) {
+      showToast(`Could not send to watch (${res.error})`);
+      return;
+    }
+    openModal(`
+      <div class="modal-header"><h3>⌚ Ready on Your Watch</h3><button type="button" class="close-btn" id="m-close" aria-label="Close">✕</button></div>
+      <div style="line-height:1.5">
+        Your exact setup (<strong>${escapeHTML(hurts ? 'Gentle Back' : day.title)}</strong>, ${minutes} min, Level ${state.settings.phase}, swaps &amp; weights) is waiting on your Instinct 3.
+      </div>
+      <ol class="step-list">
+        <li>Open <strong>BeAthletic</strong> on your watch — it starts automatically.</li>
+        <li>Lock your phone and put it in your locker (or keep it nearby to watch live!).</li>
+      </ol>
+      <button type="button" class="btn btn-primary btn-full" id="m-ok">Got it</button>
+    `);
+    document.getElementById('m-close')?.addEventListener('click', closeModal);
+    document.getElementById('m-ok')?.addEventListener('click', closeModal);
+  });
   on('#btn-drop', () => { state.live = null; saveState(state); render(); });
   on('#btn-resume', () => {
     // Same settings as before the stop, so the position still fits.
@@ -1234,16 +1264,38 @@ function updateLiveDOM(snap) {
 }
 
 function openLiveExitModal() {
+  const canHandOff = !!(liveWorkout?.fullBodyDay && isValidLinkCode(state.watchSync?.linkCode || ''));
   openModal(`
     <div class="modal-header">
       <h3>End Workout?</h3>
       <button type="button" class="close-btn" id="m-close">✕</button>
     </div>
     <div class="small muted">Your workout is paused.</div>
+    ${canHandOff ? `<button type="button" id="btn-exit-handoff" class="btn btn-secondary btn-full">⌚ Move to Watch (keep going from Step ${runner.index + 1})</button>` : ''}
     <button type="button" id="btn-exit-save" class="btn btn-primary btn-full">Finish and save</button>
     <button type="button" id="btn-exit-resume" class="btn btn-secondary btn-full">▶ Go on training</button>
     <button type="button" id="btn-exit-discard" class="btn btn-ghost btn-full" style="color:var(--red)">Stop without saving</button>
   `);
+
+  document.getElementById('btn-exit-handoff')?.addEventListener('click', async () => {
+    const dayId = liveWorkout.fullBodyDay;
+    const segIdx = runner.index;
+    const res = await sendPlanToWatch(state, {
+      dayId,
+      durationMin: liveWorkout.totalMinutes || state.settings.durationMin,
+      level: state.settings.phase,
+      backStatus: state.settings.backStatus,
+      segIndex: segIdx,
+      swaps: swapsForDay(dayId)
+    });
+    if (!res.ok) {
+      showToast(`Could not move to watch (${res.error})`);
+      return;
+    }
+    closeModal();
+    exitLivePlayer(true);
+    showToast(`⌚ Moved to Watch at Step ${segIdx + 1}! Open BeAthletic on your wrist.`);
+  });
 
   document.getElementById('m-close').addEventListener('click', () => {
     closeModal();

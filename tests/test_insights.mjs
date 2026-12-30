@@ -20,8 +20,10 @@ import {
 } from '../js/ui/insights_ui.js';
 import {
   WATCH_EX_IDS,
+  buildWatchHandoffPayload,
   renderLiveWatchBanner,
-  renderLiveWatchOverlayHTML
+  renderLiveWatchOverlayHTML,
+  sendPlanToWatch
 } from '../js/ui/live_watch_ui.js';
 
 // 1. Link Code validation & formatting
@@ -184,6 +186,28 @@ import {
   assert.ok(est.val >= 48 && est.val <= 56, `Expected realistic indoor VO2 estimate, got ${est.val}`);
   const nat = resolveSessionVo2({ vo2Run: 47, rhr: 56, hrMaxRef: 190 });
   assert.deepEqual(nat, { val: 47, estimated: false });
+  // 8. Bidirectional Phone -> Watch Handoff payload & POST /v1/plan
+  const plan = buildWatchHandoffPayload({
+    dayId: 3, durationMin: 45, level: 2, backStatus: 'yellow', segIndex: 7,
+    swaps: { a0: 'ring_row', s1: 'air_bike_intervals' },
+    weights: { sandbag_squat: 18 }
+  });
+  assert.equal(plan.day, 3);
+  assert.equal(plan.dur, 45);
+  assert.equal(plan.lvl, 2);
+  assert.equal(plan.back, 1);
+  assert.equal(plan.seg, 7);
+  assert.equal(plan.swaps['1'], WATCH_EX_IDS.indexOf('ring_row'));
+  assert.equal(plan.swaps['8'], WATCH_EX_IDS.indexOf('air_bike_intervals'));
+  assert.equal(plan.wts[String(WATCH_EX_IDS.indexOf('sandbag_squat'))], 18);
+
+  let postedUrl = '';
+  const handoffRes = await sendPlanToWatch(st, { dayId: 3, durationMin: 45, level: 2, backStatus: 'green', segIndex: 0 }, async (u) => {
+    postedUrl = u;
+    return { ok: true, status: 200 };
+  });
+  assert.equal(handoffRes.ok, true);
+  assert.equal(postedUrl, `${SYNC_RELAY_BASE}/v1/plan/K7M9P4X2`);
 }
 
-console.log('ALL BEATHLETIC v1.10 LOW-LATENCY & VO2 MAX TESTS PASSED!');
+console.log('ALL BEATHLETIC v1.12 BIDIRECTIONAL HANDOFF & VO2 MAX TESTS PASSED!');

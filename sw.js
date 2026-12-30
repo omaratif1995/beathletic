@@ -2,7 +2,7 @@
 // The app opens from the phone's own copy, so weak signal in the gym does not matter.
 // A new version is downloaded in the background. It starts when "Update" is tapped, or by itself
 // the next time the app is opened after it was fully closed.
-const VERSION = 'd19518349e';
+const VERSION = 'c25d33c17b';
 const CODE_CACHE = `forge-code-${VERSION}`;
 const MEDIA_CACHE = 'forge-media';
 const CODE = [

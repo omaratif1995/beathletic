@@ -27,6 +27,68 @@ export const WATCH_EX_IDS = [
   'tspine_rotation', 'wall_ball', 'wall_walk', 'weighted_pullup', 'wrist_rocks'
 ];
 
+const WATCH_EX_MAP = Object.fromEntries(WATCH_EX_IDS.map((id, i) => [id, i]));
+const SLOT_PREFIX_BASE = { w: 0, a: 1, b: 3, p: 5, s: 7, m: 15 };
+
+/**
+ * Translates Mobile's Day, Duration, Level, Lower-Back, Swaps (slotKey->exId), Weights, and
+ * current segment index into the exact compact integer handoff payload for BeAthletic Watch!
+ */
+export function buildWatchHandoffPayload({ dayId, durationMin, level, backStatus, segIndex = 0, swaps = {}, weights = {} }) {
+  const backMap = { green: 0, yellow: 1, red: 2 };
+  const cleanSwaps = {};
+  for (const [slotKey, exId] of Object.entries(swaps || {})) {
+    const m = /^([wabpsm])(\d+)$/.exec(slotKey);
+    if (!m) continue;
+    const base = SLOT_PREFIX_BASE[m[1]];
+    const exIdx = WATCH_EX_MAP[exId];
+    if (base !== undefined && exIdx !== undefined) {
+      cleanSwaps[String(base + Number(m[2]))] = exIdx;
+    }
+  }
+  const cleanWts = {};
+  for (const [exId, kg] of Object.entries(weights || {})) {
+    const exIdx = WATCH_EX_MAP[exId];
+    const n = Math.round(Number(kg));
+    if (exIdx !== undefined && n >= 2 && n <= 120) {
+      cleanWts[String(exIdx)] = n;
+    }
+  }
+  return {
+    day: Math.max(1, Math.min(7, Number(dayId) || 1)),
+    dur: durationMin <= 30 ? 30 : durationMin >= 60 ? 60 : 45,
+    lvl: Math.max(1, Math.min(4, Number(level) || 1)),
+    back: backMap[backStatus] ?? 0,
+    seg: Math.max(0, Math.round(Number(segIndex) || 0)),
+    swaps: cleanSwaps,
+    wts: cleanWts
+  };
+}
+
+/**
+ * Sends a configured workout plan (or mid-workout position) from Phone -> Watch via Cloudflare Durable Object.
+ * Valid for 30 min; Watch picks it up & auto-launches the instant BeAthletic opens on the wrist!
+ */
+export async function sendPlanToWatch(state, planParams, fetchImpl = fetch) {
+  const code = normalizeLinkCode(state.watchSync?.linkCode || '');
+  if (!isValidLinkCode(code)) return { ok: false, error: 'Watch not linked' };
+  const payload = buildWatchHandoffPayload({
+    ...planParams,
+    weights: state.weights || {}
+  });
+  try {
+    const resp = await fetchImpl(`${SYNC_RELAY_BASE}/v1/plan/${code}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
+    return { ok: true, payload };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Offline' };
+  }
+}
+
 const ZONE_META = [
   { name: 'Rest', color: '#94a3b8' },
   { name: 'Z1 Warm', color: '#64748b' },
@@ -304,6 +366,8 @@ export class WatchLiveClient {
             this._armStaleWatchdog();
             this.onStateChange();
             if (this.overlayOpen) this._startClockLoop();
+          } else if (msg.type === 'plan_picked_up') {
+            if (this.onToast) this.onToast('⌚ Watch started your workout!');
           } else if (msg.type === 'end') {
             const wasActive = !!this.liveState;
             this.liveState = null;
