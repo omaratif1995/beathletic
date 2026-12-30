@@ -1,12 +1,27 @@
-// Dark-mode SVG Charts & Garmin Watch Sync / Biometrics Insights Dashboard for BeAthletic Mobile
+// Clean, Zero-Clutter Automatic Garmin Watch Sync & Health Progress Insights for BeAthletic Mobile
 import { EXERCISES } from '../data/exercises.js';
-import { parseGarminFitBuffer, parseWatchJSON } from '../engine/fit_parser.js';
+import { parseWatchJSON } from '../engine/fit_parser.js';
 import {
-  buildDemoInstinctSessions,
   computeFitnessTrends,
   computeReadiness,
   mergeWatchSessions
 } from '../engine/insights.js';
+
+export const SYNC_RELAY_BASE = 'https://beathletic-sync.omaratif1995.workers.dev';
+const CODE_RE = /^[2-9A-HJ-NP-Z]{8}$/;
+
+export function normalizeLinkCode(raw) {
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+}
+
+export function formatLinkCode(raw) {
+  const c = normalizeLinkCode(raw);
+  return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+}
+
+export function isValidLinkCode(raw) {
+  return CODE_RE.test(normalizeLinkCode(raw));
+}
 
 function esc(str) {
   return String(str ?? '')
@@ -61,7 +76,7 @@ function renderReadinessArcSVG(score, color) {
 }
 
 /**
- * Compact 1-line Readiness Banner for the Today screen when Watch biometrics are synced.
+ * Compact 1-line Health Snapshot Strip on Today (shown ONLY once watch sessions exist).
  */
 export function renderTodayReadinessStrip(state) {
   const r = computeReadiness(state);
@@ -71,24 +86,66 @@ export function renderTodayReadinessStrip(state) {
     <button type="button" id="btn-today-readiness" class="readiness-strip">
       <span class="readiness-badge" style="border-color:${r.color}; color:${r.color}">${r.score}</span>
       <span class="readiness-strip-copy">
-        <strong>${esc(r.tier)} Readiness</strong>
+        <strong>${esc(r.tier)} Health Snapshot</strong>
         <span class="small muted">${esc(summaryFactors || r.headline)}</span>
       </span>
-      <span class="small muted" style="flex-shrink:0">Insights ›</span>
+      <span class="small muted" style="flex-shrink:0">Progress ›</span>
     </button>
   `;
 }
 
 /**
- * Full Garmin Watch Sync & Sports-Science Progress Insights section rendered inside the Me tab.
+ * Clean Garmin Watch Auto-Sync & Health Progress Section rendered inside the Me tab.
+ * Zero URL fields, zero file-import clutter — works seamlessly via 8-char Link Code.
  */
 export function renderWatchInsightsSection(state) {
+  const code = normalizeLinkCode(state.watchSync?.linkCode || '');
+  const isLinked = isValidLinkCode(code);
   const readiness = computeReadiness(state);
   const trends = computeFitnessTrends(state);
-  const sync = state.watchSync || {};
-  const hasDemo = (state.biometrics || []).some((b) => b.source === 'demo-instinct3');
+
+  // State A: Not linked yet -> ultra-clean 1-row card (never clutters non-watch users!)
+  if (!isLinked && trends.count === 0) {
+    return `
+      <section class="card watch-card-compact">
+        <div class="plan-day" style="margin:0">
+          <div style="min-width:0">
+            <div class="plan-day-title">⌚ Garmin Watch</div>
+            <div class="plan-day-sub">Auto-sync workout HR, VO2 Max &amp; breathing</div>
+          </div>
+          <button type="button" id="btn-watch-link" class="btn btn-primary btn-sm watch-action-btn">Link</button>
+        </div>
+      </section>
+    `;
+  }
+
+  // State B: Linked, waiting for first saved watch workout
+  if (trends.count === 0) {
+    return `
+      <section class="card watch-card">
+        <div class="watch-head">
+          <div style="min-width:0">
+            <h3 style="font-size:15.5px">⌚ Watch Linked</h3>
+            <div class="small muted">Code <strong>${esc(formatLinkCode(code))}</strong> • Syncs automatically after Save</div>
+          </div>
+          <div class="watch-head-btns">
+            <button type="button" id="btn-watch-refresh" class="btn btn-secondary btn-sm watch-action-btn" title="Check now">↻</button>
+            <button type="button" id="btn-watch-link" class="btn btn-ghost btn-sm watch-action-btn">Edit</button>
+          </div>
+        </div>
+        <div class="small muted" style="line-height:1.45">
+          Finish and tap <strong>Save</strong> on your Instinct 3 after your next workout. Your health snapshot, heart rate zones, VO2 Max, breathing &amp; progress charts will appear here automatically once your watch reconnects to your phone.
+        </div>
+      </section>
+    `;
+  }
+
+  // State C: Synced workout biometrics -> Health Snapshot + Workout-over-Workout Progress!
   const zoneColors = ['#64748b', '#22d3ee', '#34d399', '#fbbf24', '#fb7185'];
   const zoneLabels = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
+  const recentBios = [...(state.biometrics || [])]
+    .sort((a, b) => b.dateISO.localeCompare(a.dateISO) || (b.ts || 0) - (a.ts || 0))
+    .slice(0, 5);
 
   const factorHtml = readiness.factors.length
     ? `<div class="factor-row">${readiness.factors
@@ -109,7 +166,13 @@ export function renderWatchInsightsSection(state) {
           .join('')}
       </div>
     `
-    : `<div class="small muted">Import a Garmin .FIT file or sync your watch to see 5-Zone Heart Rate distribution.</div>`;
+    : `<div class="small muted">Heart rate zones will populate as workouts are saved.</div>`;
+
+  const hrrSeries = [...(state.biometrics || [])]
+    .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || (a.ts || 0) - (b.ts || 0))
+    .slice(-14)
+    .map((b) => ({ dateISO: b.dateISO, val: b.hrr1m || 0 }))
+    .filter((p) => p.val > 0);
 
   const liftHtml = trends.weightEntries.length
     ? `<div class="factor-row" style="margin-top:8px">${trends.weightEntries
@@ -122,250 +185,226 @@ export function renderWatchInsightsSection(state) {
 
   return `
     <section class="card watch-card">
-      <div class="section-header" style="margin-bottom:8px">
-        <div>
-          <h3 style="font-size:15.5px">⌚ Garmin Watch &amp; Biometrics</h3>
+      <div class="watch-head">
+        <div style="min-width:0">
+          <h3 style="font-size:15.5px">⌚ Health &amp; Progress</h3>
           <div class="small muted">
-            ${trends.count > 0 ? `${trends.count} watch sessions tracked${hasDemo ? ' (Demo Preview)' : ''}` : 'Connect Instinct 3 Solar for HR, VO2 Max &amp; Breathing'}
+            ${trends.count} saved workout${trends.count === 1 ? '' : 's'}${isLinked ? ` • ${esc(formatLinkCode(code))}` : ''}
           </div>
         </div>
-        <button type="button" id="btn-watch-config" class="btn btn-secondary btn-sm">⚙ Sync</button>
+        <div class="watch-head-btns">
+          ${isLinked ? `<button type="button" id="btn-watch-refresh" class="btn btn-secondary btn-sm watch-action-btn" title="Refresh sync">↻</button>` : ''}
+          <button type="button" id="btn-watch-link" class="btn btn-ghost btn-sm watch-action-btn">${isLinked ? 'Watch' : 'Link'}</button>
+        </div>
       </div>
 
-      <!-- Readiness Gauge -->
+      <!-- Health Snapshot Gauge -->
       <div class="readiness-box">
         ${renderReadinessArcSVG(readiness.score, readiness.color)}
         <div style="min-width:0; flex:1">
           <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap">
             <strong style="font-size:15px; color:${readiness.color}">${esc(readiness.tier)}</strong>
-            ${readiness.latestDate ? `<span class="small muted">Updated ${esc(readiness.latestDate)}</span>` : ''}
+            ${readiness.latestDate ? `<span class="small muted">${esc(readiness.latestDate)}</span>` : ''}
           </div>
           <div class="small" style="margin-top:3px; color:var(--text-muted)">${esc(readiness.headline)}</div>
           ${factorHtml}
         </div>
       </div>
 
-      ${trends.count > 0 ? `
-        <!-- VO2 Max & Resting HR Sparkline Cards -->
-        <div class="bio-grid">
-          <div class="bio-tile">
-            <div class="bio-top">
-              <span class="small muted">VO2 Max</span>
-              <span class="bio-badge" style="color:var(--accent)">${esc(trends.vo2.tier)}</span>
-            </div>
-            <div class="bio-num">${trends.vo2.latest || '—'} <span class="small muted">${trends.vo2.delta > 0 ? `+${trends.vo2.delta}` : trends.vo2.delta < 0 ? `${trends.vo2.delta}` : ''}</span></div>
-            ${renderSparklineSVG(trends.vo2.series, '#c8ff2e')}
+      <!-- Workout-over-Workout Biometric Progress Grid -->
+      <div class="bio-grid">
+        <div class="bio-tile">
+          <div class="bio-top">
+            <span class="small muted">VO2 Max</span>
+            <span class="bio-badge" style="color:var(--accent)">${esc(trends.vo2.tier)}</span>
           </div>
-
-          <div class="bio-tile">
-            <div class="bio-top">
-              <span class="small muted">Resting HR</span>
-              <span class="bio-badge" style="color:var(--cyan)">${trends.rhr.delta < 0 ? 'Improving' : 'Baseline'}</span>
-            </div>
-            <div class="bio-num">${trends.rhr.latest ? `${trends.rhr.latest} <small>bpm</small>` : '—'} <span class="small muted">${trends.rhr.delta > 0 ? `+${trends.rhr.delta}` : trends.rhr.delta < 0 ? `${trends.rhr.delta}` : ''}</span></div>
-            ${renderSparklineSVG(trends.rhr.series, '#22d3ee')}
-          </div>
-
-          <div class="bio-tile">
-            <div class="bio-top">
-              <span class="small muted">1-Min HR Recovery</span>
-              <span class="bio-badge" style="color:var(--green)">${esc(trends.hrr.tier)}</span>
-            </div>
-            <div class="bio-num">${trends.hrr.latest ? `-${trends.hrr.latest} <small>bpm</small>` : '—'}</div>
-            <div class="small muted">Avg drop: ${trends.hrr.avg ? `-${trends.hrr.avg} bpm` : '—'}</div>
-          </div>
-
-          <div class="bio-tile">
-            <div class="bio-top">
-              <span class="small muted">Cardio Efficiency</span>
-              <span class="bio-badge" style="color:var(--amber)">${trends.efficiency.delta >= 0 ? '↑ Work/Beat' : 'Strain'}</span>
-            </div>
-            <div class="bio-num">${trends.efficiency.latest || '—'} <span class="small muted">${trends.efficiency.delta > 0 ? `+${trends.efficiency.delta}` : trends.efficiency.delta < 0 ? `${trends.efficiency.delta}` : ''}</span></div>
-            ${renderSparklineSVG(trends.efficiency.series, '#fbbf24')}
-          </div>
+          <div class="bio-num">${trends.vo2.latest || '—'} <span class="small muted">${trends.vo2.delta > 0 ? `+${trends.vo2.delta}` : trends.vo2.delta < 0 ? `${trends.vo2.delta}` : ''}</span></div>
+          ${renderSparklineSVG(trends.vo2.series, '#c8ff2e')}
         </div>
 
-        <!-- 5-Zone HR Mix -->
-        <div class="bio-subcard">
-          <div class="bio-top" style="margin-bottom:6px">
-            <strong style="font-size:13px">Heart Rate Zones (Recent)</strong>
-            <span class="small muted">${Math.round(trends.zones.totalSec / 60)} min tracked</span>
+        <div class="bio-tile">
+          <div class="bio-top">
+            <span class="small muted">Resting HR</span>
+            <span class="bio-badge" style="color:var(--cyan)">${trends.rhr.delta < 0 ? 'Improving' : 'Trend'}</span>
           </div>
-          ${zoneBarHtml}
+          <div class="bio-num">${trends.rhr.latest ? `${trends.rhr.latest} <small>bpm</small>` : '—'} <span class="small muted">${trends.rhr.delta > 0 ? `+${trends.rhr.delta}` : trends.rhr.delta < 0 ? `${trends.rhr.delta}` : ''}</span></div>
+          ${renderSparklineSVG(trends.rhr.series, '#22d3ee')}
         </div>
 
-        <!-- Breathing Rate & Autonomic Recovery -->
-        <div class="bio-subcard">
-          <div class="bio-top" style="margin-bottom:4px">
-            <strong style="font-size:13px">Breathing &amp; Oxygen</strong>
-            <span class="small muted">${trends.breathing.spo2 ? `SpO2 ${trends.breathing.spo2}%` : ''}</span>
+        <div class="bio-tile">
+          <div class="bio-top">
+            <span class="small muted">HR Recovery</span>
+            <span class="bio-badge" style="color:var(--green)">${esc(trends.hrr.tier)}</span>
           </div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px">
-            <div>
-              <div class="bio-num" style="font-size:18px">${trends.breathing.latest ? `${trends.breathing.latest} <small>br/min</small>` : '—'}</div>
-              <div class="small muted">${esc(trends.breathing.note)}</div>
-            </div>
-            ${renderSparklineSVG(trends.breathing.series, '#34d399', 100, 34)}
-          </div>
-          ${liftHtml}
+          <div class="bio-num">${trends.hrr.latest ? `-${trends.hrr.latest} <small>bpm</small>` : '—'}</div>
+          ${renderSparklineSVG(hrrSeries, '#34d399')}
         </div>
-      ` : ''}
 
-      <!-- Action Row: Sync Endpoint / Offline .FIT Import / Demo Preview -->
-      <div class="btn-row" style="margin-top:10px; flex-wrap:wrap">
-        ${sync.endpoint ? `<button type="button" id="btn-watch-pull" class="btn btn-primary btn-sm" style="flex:1">🔄 Sync Now</button>` : ''}
-        <label class="btn btn-secondary btn-sm" style="flex:1; cursor:pointer">
-          📥 Import .FIT / JSON
-          <input id="input-fit-import" type="file" accept=".fit,.FIT,.json,application/json,application/octet-stream" multiple style="display:none" />
-        </label>
-        <button type="button" id="btn-watch-demo" class="btn btn-ghost btn-sm">
-          ${hasDemo ? '🗑 Clear Demo' : '✨ Preview Charts'}
-        </button>
+        <div class="bio-tile">
+          <div class="bio-top">
+            <span class="small muted">Cardio Eff.</span>
+            <span class="bio-badge" style="color:var(--amber)">${trends.efficiency.delta >= 0 ? '↑ Fit' : 'Load'}</span>
+          </div>
+          <div class="bio-num">${trends.efficiency.latest || '—'} <span class="small muted">${trends.efficiency.delta > 0 ? `+${trends.efficiency.delta}` : trends.efficiency.delta < 0 ? `${trends.efficiency.delta}` : ''}</span></div>
+          ${renderSparklineSVG(trends.efficiency.series, '#fbbf24')}
+        </div>
+      </div>
+
+      <!-- 5-Zone HR Mix -->
+      <div class="bio-subcard">
+        <div class="bio-top" style="margin-bottom:6px">
+          <strong style="font-size:13px">Workout Heart Rate Zones</strong>
+          <span class="small muted">${Math.round(trends.zones.totalSec / 60)} min</span>
+        </div>
+        ${zoneBarHtml}
+      </div>
+
+      <!-- Breathing Rate & Oxygen -->
+      <div class="bio-subcard">
+        <div class="bio-top" style="margin-bottom:4px">
+          <strong style="font-size:13px">Breathing &amp; Oxygen</strong>
+          <span class="small muted">${trends.breathing.spo2 ? `SpO2 ${trends.breathing.spo2}%` : ''}</span>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px">
+          <div>
+            <div class="bio-num" style="font-size:18px">${trends.breathing.latest ? `${trends.breathing.latest} <small>br/min</small>` : '—'}</div>
+            <div class="small muted">${esc(trends.breathing.note)}</div>
+          </div>
+          ${renderSparklineSVG(trends.breathing.series, '#34d399', 100, 34)}
+        </div>
+        ${liftHtml}
+      </div>
+
+      <!-- Recent Saved Watch Sessions Comparison -->
+      <div class="bio-subcard">
+        <div class="bio-top" style="margin-bottom:6px">
+          <strong style="font-size:13px">Recent Watch Workouts</strong>
+          <span class="small muted">Saved sessions</span>
+        </div>
+        <div class="watch-recent-list">
+          ${recentBios
+            .map((b) => {
+              const dot = b.backStatus === 'green' ? '🟢' : b.backStatus === 'yellow' ? '🟡' : '🔴';
+              const parts = [];
+              if (b.avgHr) parts.push(`${b.avgHr}/${b.maxHr || b.avgHr} bpm`);
+              if (b.respAvg) parts.push(`${b.respAvg} br/m`);
+              if (b.calories) parts.push(`${b.calories} kcal`);
+              return `
+                <div class="watch-recent-row">
+                  <span><strong>${esc(b.dateISO)}</strong> • ${b.durationMin}m</span>
+                  <span class="small muted">${esc(parts.join(' · ') || 'Saved')} ${dot}</span>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
       </div>
     </section>
   `;
 }
 
 /**
- * Wires all event handlers inside the Watch Sync & Insights panel.
+ * Pulls pending saved workouts from the ephemeral BeAthletic Cloudflare Worker relay,
+ * merges them locally into state, and immediately ACKs so the relay deletes them!
  */
-export function bindWatchInsightsEvents({ container, state, saveState, showToast, openModal, closeModal, onRefresh }) {
-  // 1. Offline Garmin .FIT or Watch JSON import
-  container.querySelector('#input-fit-import')?.addEventListener('change', async (e) => {
-    const files = [...(e.target.files || [])];
-    if (!files.length) return;
-    let totalAdded = 0;
-    let totalUpdated = 0;
-    try {
-      for (const file of files) {
-        let sessions = [];
-        if (file.name.toLowerCase().endsWith('.fit')) {
-          const buf = await file.arrayBuffer();
-          sessions = [parseGarminFitBuffer(buf)];
-        } else {
-          sessions = parseWatchJSON(await file.text());
-        }
-        const res = mergeWatchSessions(state, sessions);
-        totalAdded += res.added;
-        totalUpdated += res.updated;
-      }
-      state.watchSync.lastSyncAt = new Date().toISOString();
-      saveState(state);
-      showToast(`⌚ Imported ${totalAdded} new${totalUpdated ? `, ${totalUpdated} updated` : ''} session(s)`);
-      onRefresh();
-    } catch (err) {
-      showToast(`Import failed: ${err.message || 'invalid file'}`);
-    }
-  });
-
-  // 2. Toggle 10-day Demo Instinct 3 Preview
-  container.querySelector('#btn-watch-demo')?.addEventListener('click', () => {
-    const hasDemo = (state.biometrics || []).some((b) => b.source === 'demo-instinct3');
-    if (hasDemo) {
-      state.biometrics = state.biometrics.filter((b) => b.source !== 'demo-instinct3');
-      state.history = state.history.filter((h) => h.source !== 'demo-instinct3');
-      state.watchSync.demoLoaded = false;
-      saveState(state);
-      showToast('Demo data cleared');
-    } else {
-      mergeWatchSessions(state, buildDemoInstinctSessions());
-      state.watchSync.demoLoaded = true;
-      saveState(state);
-      showToast('✨ Showing 10-day Instinct 3 demo insights');
-    }
-    onRefresh();
-  });
-
-  // 3. Pull from configured HTTPS Sync Endpoint
-  container.querySelector('#btn-watch-pull')?.addEventListener('click', async () => {
-    const res = await pullFromSyncEndpoint(state);
-    if (res.ok) {
-      saveState(state);
-      showToast(`⌚ Synced: ${res.added} new, ${res.updated} updated`);
-      onRefresh();
-    } else {
-      showToast(res.error || 'Sync failed');
-    }
-  });
-
-  // 4. Configure Auto-Sync Endpoint Modal
-  container.querySelector('#btn-watch-config')?.addEventListener('click', () => {
-    const sync = state.watchSync || {};
-    openModal(`
-      <div class="modal-header">
-        <h3>⌚ Garmin Watch Sync</h3>
-        <button type="button" class="close-btn" id="m-close">✕</button>
-      </div>
-      <div class="small muted" style="margin-bottom:10px">
-        Paste the same personal Sync URL (e.g. Cloudflare Worker or Private GitHub Gist API URL) you put in your Garmin Connect IQ app settings for automatic post-workout sync — or use <strong>Import .FIT / JSON</strong> offline anytime.
-      </div>
-      <div class="field" style="margin-bottom:8px">
-        <label for="ws-url">Sync Endpoint URL</label>
-        <input id="ws-url" type="url" value="${esc(sync.endpoint || '')}" placeholder="https://your-sync-worker.workers.dev/sessions" />
-      </div>
-      <div class="field" style="margin-bottom:12px">
-        <label for="ws-token">Bearer Token (optional, kept local on phone)</label>
-        <input id="ws-token" type="password" value="${esc(sync.token || '')}" placeholder="Optional auth token" />
-      </div>
-      <div class="btn-row">
-        <button type="button" id="ws-save" class="btn btn-primary btn-sm" style="flex:1">💾 Save &amp; Sync</button>
-        <button type="button" id="ws-clear" class="btn btn-ghost btn-sm">Clear</button>
-      </div>
-    `);
-    document.getElementById('m-close')?.addEventListener('click', closeModal);
-    document.getElementById('ws-clear')?.addEventListener('click', () => {
-      state.watchSync = { ...state.watchSync, endpoint: '', token: '' };
-      saveState(state);
-      closeModal();
-      showToast('Sync URL cleared');
-      onRefresh();
-    });
-    document.getElementById('ws-save')?.addEventListener('click', async () => {
-      state.watchSync = {
-        ...state.watchSync,
-        endpoint: document.getElementById('ws-url').value.trim(),
-        token: document.getElementById('ws-token').value.trim()
-      };
-      saveState(state);
-      closeModal();
-      if (state.watchSync.endpoint) {
-        const res = await pullFromSyncEndpoint(state);
-        if (res.ok) {
-          saveState(state);
-          showToast(`⌚ Synced: ${res.added} new sessions`);
-        } else {
-          showToast(`Saved URL (${res.error})`);
-        }
-      } else {
-        showToast('Sync settings saved');
-      }
-      onRefresh();
-    });
-  });
-}
-
-export async function pullFromSyncEndpoint(state) {
-  const url = state.watchSync?.endpoint;
-  if (!url) return { ok: false, error: 'No sync URL set' };
+export async function syncFromWatchRelay(state, fetchImpl = fetch) {
+  const code = normalizeLinkCode(state.watchSync?.linkCode || '');
+  if (!isValidLinkCode(code)) return { ok: false, skipped: true };
   try {
-    const headers = { Accept: 'application/json' };
-    if (state.watchSync.token) headers.Authorization = `Bearer ${state.watchSync.token}`;
-    const resp = await fetch(url, { headers, cache: 'no-store' });
+    const resp = await fetchImpl(`${SYNC_RELAY_BASE}/v1/sync/${code}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store'
+    });
     if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
     const text = await resp.text();
-    let sessions = [];
-    // Support both raw BeAthletic Watch JSON and GitHub Gist API response!
-    const parsed = JSON.parse(text);
-    if (parsed?.files && typeof parsed.files === 'object') {
-      const firstFile = Object.values(parsed.files)[0];
-      if (firstFile?.content) sessions = parseWatchJSON(firstFile.content);
-    } else {
-      sessions = parseWatchJSON(text);
-    }
+    const sessions = parseWatchJSON(text);
     const merged = mergeWatchSessions(state, sessions);
     state.watchSync.lastSyncAt = new Date().toISOString();
+
+    // Immediately acknowledge synced IDs so Cloudflare deletes them from temporary KV storage!
+    if (sessions.length > 0) {
+      const ids = sessions.map((s) => s.id).filter(Boolean);
+      if (ids.length > 0) {
+        fetchImpl(`${SYNC_RELAY_BASE}/v1/ack/${code}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids })
+        }).catch(() => {});
+      }
+    }
     return { ok: true, ...merged };
   } catch (err) {
-    return { ok: false, error: err.message || 'Network error' };
+    return { ok: false, error: err.message || 'Offline' };
   }
+}
+
+/**
+ * Wires the minimal Link Watch modal & refresh action.
+ */
+export function bindWatchInsightsEvents({ container, state, saveState, showToast, openModal, closeModal, onRefresh }) {
+  container.querySelector('#btn-watch-refresh')?.addEventListener('click', async () => {
+    const res = await syncFromWatchRelay(state);
+    if (res.ok) {
+      saveState(state);
+      showToast(res.added > 0 ? `⌚ Synced ${res.added} new workout${res.added === 1 ? '' : 's'}` : 'Up to date');
+      onRefresh();
+    } else {
+      showToast('No internet right now');
+    }
+  });
+
+  container.querySelector('#btn-watch-link')?.addEventListener('click', () => {
+    const curCode = normalizeLinkCode(state.watchSync?.linkCode || '');
+    openModal(`
+      <div class="modal-header">
+        <h3>⌚ ${curCode ? 'Garmin Watch Linked' : 'Link Garmin Watch'}</h3>
+        <button type="button" class="close-btn" id="m-close">✕</button>
+      </div>
+      <div class="small muted" style="line-height:1.45">
+        On your Garmin watch, open <strong>BeAthletic</strong> → hold <strong>MENU</strong> → <strong>Link Phone</strong>, then enter your 8-character code once. Saved workouts sync automatically whenever your watch connects to your phone.
+      </div>
+      <div class="field">
+        <label for="watch-code-input">Watch Code</label>
+        <input id="watch-code-input" class="watch-code-input" type="text" maxlength="9" autocomplete="off" spellcheck="false"
+          value="${esc(formatLinkCode(curCode))}" placeholder="XXXX-XXXX" />
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-watch-save-code" class="btn btn-primary" style="flex:1">Connect Watch</button>
+        ${curCode ? `<button type="button" id="btn-watch-unlink" class="btn btn-ghost">Unlink</button>` : ''}
+      </div>
+    `);
+
+    const inp = document.getElementById('watch-code-input');
+    inp?.addEventListener('input', () => {
+      inp.value = formatLinkCode(inp.value);
+    });
+    document.getElementById('m-close')?.addEventListener('click', closeModal);
+
+    document.getElementById('btn-watch-unlink')?.addEventListener('click', () => {
+      state.watchSync = { linkCode: '', lastSyncAt: null };
+      saveState(state);
+      closeModal();
+      showToast('Watch unlinked');
+      onRefresh();
+    });
+
+    document.getElementById('btn-watch-save-code')?.addEventListener('click', async () => {
+      const clean = normalizeLinkCode(inp?.value || '');
+      if (!isValidLinkCode(clean)) {
+        showToast('Enter the 8-character code from your watch');
+        return;
+      }
+      state.watchSync = { linkCode: clean, lastSyncAt: null };
+      saveState(state);
+      closeModal();
+      showToast('⌚ Watch linked! Checking for workouts…');
+      onRefresh();
+      const res = await syncFromWatchRelay(state);
+      if (res.ok && (res.added > 0 || res.updated > 0)) {
+        saveState(state);
+        showToast(`⌚ Synced ${res.added} workout${res.added === 1 ? '' : 's'}!`);
+        onRefresh();
+      }
+    });
+  });
 }

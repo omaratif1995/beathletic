@@ -25,10 +25,8 @@ export const DEFAULT_STATE = {
   history: [],                // Logged workouts (phone + synced Garmin watch workouts)
   biometrics: [],             // Time-series physiological snapshots from Garmin Watch (HR, VO2, breathing, Body Battery, etc.)
   watchSync: {
-    endpoint: '',             // Custom HTTPS sync URL or GitHub Gist raw/API URL
-    token: '',                // Optional Bearer token (stored locally on device only)
-    lastSyncAt: null,
-    demoLoaded: false
+    linkCode: '',             // 8-char watch pairing code (e.g. K7M9P4X2)
+    lastSyncAt: null
   },
   weights: {},                // Last kettlebell/sandbag weight per exercise (kg)
   fbSwaps: { date: '', days: {} }, // Swaps inside today's 7-day program workout
@@ -88,8 +86,7 @@ export function exportStateJSON(state) {
     exportedAt: new Date().toISOString(),
     data: {
       ...state,
-      // Never leak auth tokens inside shared JSON backups
-      watchSync: { ...state.watchSync, token: '' }
+      watchSync: { linkCode: state.watchSync?.linkCode || '', lastSyncAt: state.watchSync?.lastSyncAt || null }
     }
   };
   return JSON.stringify(payload, null, 2);

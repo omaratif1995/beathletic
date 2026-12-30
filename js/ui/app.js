@@ -36,9 +36,9 @@ import { NEWS, VERSION } from '../version.js';
 import { getExerciseMeta, renderExerciseAnimation } from './animations.js';
 import {
   bindWatchInsightsEvents,
-  pullFromSyncEndpoint,
   renderTodayReadinessStrip,
-  renderWatchInsightsSection
+  renderWatchInsightsSection,
+  syncFromWatchRelay
 } from './insights_ui.js';
 
 // =========================================================
@@ -560,11 +560,30 @@ window.addEventListener('popstate', () => {
   renderLivePlayer();
   openLiveExitModal();
 });
+let lastAutoSyncMs = 0;
+async function autoPullWatchSync(force = false) {
+  if (!state.watchSync?.linkCode) return;
+  const now = Date.now();
+  if (!force && now - lastAutoSyncMs < 45000) return;
+  lastAutoSyncMs = now;
+  const res = await syncFromWatchRelay(state);
+  if (res.ok && (res.added > 0 || res.updated > 0)) {
+    saveState(state);
+    if (!liveActive) {
+      render();
+      showToast(`⌚ Synced ${res.added} new watch workout${res.added === 1 ? '' : 's'}`);
+    }
+  }
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   runner.onVisible();
-  // An installed app can stay open for days, so look for a new version when it comes back to the front.
-  if (!liveActive) swReg?.update().catch(() => {});
+  // An installed app can stay open for days, so look for a new version & watch workouts on resume.
+  if (!liveActive) {
+    swReg?.update().catch(() => {});
+    autoPullWatchSync(false).catch(() => {});
+  }
 });
 
 // =========================================================
@@ -1970,18 +1989,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 render();
 
-// Background Garmin Watch sync pull when an HTTPS Sync URL is configured
-if (state.watchSync?.endpoint) {
-  pullFromSyncEndpoint(state).then((res) => {
-    if (res.ok && (res.added > 0 || res.updated > 0)) {
-      saveState(state);
-      if (!liveActive) {
-        render();
-        showToast(`⌚ Synced ${res.added} new watch session${res.added === 1 ? '' : 's'}`);
-      }
-    }
-  }).catch(() => {});
-}
+// Automatic silent Garmin Watch sync pull on app start
+autoPullWatchSync(true).catch(() => {});
 
 // Say once what is new after an update.
 const lastVersion = localStorage.getItem('forge_version');
