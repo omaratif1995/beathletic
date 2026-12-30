@@ -243,7 +243,7 @@ export function renderWatchInsightsSection(state) {
       <div class="bio-grid">
         <div class="bio-tile">
           <div class="bio-top">
-            <span class="small muted">VO2 Max</span>
+            <span class="small muted">${trends.vo2.estimated ? 'Est. VO2 Max' : 'VO2 Max'}</span>
             <span class="bio-badge" style="color:var(--accent)">${esc(trends.vo2.tier)}</span>
           </div>
           <div class="bio-num">${trends.vo2.latest || '—'} <span class="small muted">${trends.vo2.delta > 0 ? `+${trends.vo2.delta}` : trends.vo2.delta < 0 ? `${trends.vo2.delta}` : ''}</span></div>

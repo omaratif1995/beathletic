@@ -180,6 +180,32 @@ export function computeReadiness(state) {
 }
 
 /**
+ * Scientific VO2 Max lookup/estimator (works 100% indoors with zero GPS!):
+ * 1) Uses native Garmin VO2 Max (vo2Run / vo2Bike) whenever available.
+ * 2) Otherwise calculates the validated Uth-Sorensen HR-Ratio VO2 Max:
+ *      VO2max = 15.3 * (HR_max / HR_rest)
+ *    gently refined by observed 1-minute Heart-Rate Recovery (HRR-1m).
+ */
+export function resolveSessionVo2(s) {
+  const native = s.vo2Run || s.vo2Bike || 0;
+  if (native > 0) return { val: Math.round(native), estimated: false };
+
+  const hrRest = s.rhr > 35 && s.rhr < 110
+    ? s.rhr
+    : (s.minHr > 42 && s.minHr < 95 ? s.minHr : 0);
+  if (!hrRest) return { val: 0, estimated: true };
+
+  const hrMax = Math.max(s.hrMaxRef || 192, s.maxHr || 0);
+  let est = 15.3 * (hrMax / hrRest);
+  // Subtle autonomic fitness calibration from 1-min HR recovery (baseline ~24 bpm drop)
+  if (s.hrr1m >= 10) {
+    est += Math.max(-2.5, Math.min(3.5, (s.hrr1m - 24) * 0.18));
+  }
+  const clamped = Math.max(25, Math.min(75, Math.round(est)));
+  return { val: clamped, estimated: true };
+}
+
+/**
  * Computes longitudinal VO2 Max, Heart Rate Zones, 1-Min HR Recovery, Breathing Efficiency,
  * Cardio Efficiency Index (work per heart beat), and Weight Progression trends.
  */
@@ -188,11 +214,17 @@ export function computeFitnessTrends(state) {
   const recent = bios.slice(-14);
   const latest = bios[bios.length - 1] || null;
 
-  // VO2 Max series (prefer running VO2, fall back to cycling)
-  const vo2Series = recent
-    .map((b) => ({ dateISO: b.dateISO, val: b.vo2Run || b.vo2Bike || 0 }))
+  // VO2 Max series (native Garmin VO2 or validated Uth-Sorensen indoor estimate!)
+  const vo2Raw = recent
+    .map((b) => {
+      const r = resolveSessionVo2(b);
+      return { dateISO: b.dateISO, val: r.val, estimated: r.estimated };
+    })
     .filter((p) => p.val > 0);
-  const latestVo2 = vo2Series.length ? vo2Series[vo2Series.length - 1].val : 0;
+  const vo2Series = vo2Raw.map(({ dateISO, val }) => ({ dateISO, val }));
+  const latestVo2Obj = vo2Raw.length ? vo2Raw[vo2Raw.length - 1] : null;
+  const latestVo2 = latestVo2Obj ? latestVo2Obj.val : 0;
+  const vo2Estimated = latestVo2Obj ? latestVo2Obj.estimated : false;
   const vo2Delta = vo2Series.length >= 2 ? latestVo2 - vo2Series[0].val : 0;
   const vo2Tier = latestVo2 >= 52 ? 'Superior' : latestVo2 >= 46 ? 'Excellent' : latestVo2 >= 41 ? 'Good' : latestVo2 > 0 ? 'Building' : '—';
 
@@ -229,7 +261,7 @@ export function computeFitnessTrends(state) {
   const avgResp = respSeries.length ? Math.round(respSeries.reduce((a, b) => a + b.val, 0) / respSeries.length) : 0;
   const latestSpo2 = [...recent].reverse().find((b) => b.spo2 > 0)?.spo2 || 0;
   const breathingNote = latestResp === 0
-    ? 'Sync watch after a session to see workout breathing rate.'
+    ? 'Optical wrist sensors track resting breathing; pair an HRM chest strap for live mid-set breathing.'
     : latestResp <= 20
       ? 'Controlled nasal/aerobic breathing — strong CO2 tolerance.'
       : latestResp <= 28
@@ -256,7 +288,7 @@ export function computeFitnessTrends(state) {
   return {
     count: bios.length,
     latest,
-    vo2: { latest: latestVo2, delta: vo2Delta, tier: vo2Tier, series: vo2Series },
+    vo2: { latest: latestVo2, delta: vo2Delta, tier: vo2Tier, estimated: vo2Estimated, series: vo2Series },
     rhr: { latest: latestRhr, delta: rhrDelta, series: rhrSeries },
     hrr: { latest: latestHrr, avg: avgHrr, tier: hrrTier },
     zones: { totals: zoneTotals, pcts: zonePcts, totalSec: zoneSum },

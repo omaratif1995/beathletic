@@ -4,7 +4,8 @@ import {
   buildDemoInstinctSessions,
   computeFitnessTrends,
   computeReadiness,
-  mergeWatchSessions
+  mergeWatchSessions,
+  resolveSessionVo2
 } from '../js/engine/insights.js';
 import { DEFAULT_STATE, exportStateJSON, importStateJSON } from '../js/engine/storage.js';
 import {
@@ -176,6 +177,13 @@ import {
   assert.equal(coachRes.ok, true);
   assert.equal(st.coachInsight.cards.length, 1);
   assert.ok(renderWatchInsightsSection(st).includes('HRR Improving'));
+
+  // 7. Indoor VO2 Max Estimator (Uth-Sorensen + HRR) when Garmin native VO2 is 0
+  const est = resolveSessionVo2({ vo2Run: 0, vo2Bike: 0, rhr: 56, hrMaxRef: 190, maxHr: 178, hrr1m: 30 });
+  assert.equal(est.estimated, true);
+  assert.ok(est.val >= 48 && est.val <= 56, `Expected realistic indoor VO2 estimate, got ${est.val}`);
+  const nat = resolveSessionVo2({ vo2Run: 47, rhr: 56, hrMaxRef: 190 });
+  assert.deepEqual(nat, { val: 47, estimated: false });
 }
 
-console.log('ALL BEATHLETIC v1.9 LIVE COMPANION & AI COACH TESTS PASSED!');
+console.log('ALL BEATHLETIC v1.10 LOW-LATENCY & VO2 MAX TESTS PASSED!');

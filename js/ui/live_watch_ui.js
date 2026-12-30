@@ -145,8 +145,8 @@ export function renderLiveWatchOverlayHTML(liveState, hrHist = [], pendingCmd = 
             <strong id="lw-el-big">${fmtClock(liveState.el)}</strong>
           </div>
           <div class="lw-metric">
-            <span class="small muted">Breathing</span>
-            <strong>${liveState.resp ? `${liveState.resp} <small>br/m</small>` : '—'}</strong>
+            <span class="small muted">${liveState.resp > 0 ? 'Breathing' : 'Avg / Max HR'}</span>
+            <strong>${liveState.resp > 0 ? `${liveState.resp} <small>br/m</small>` : `${liveState.avgHr || '—'} <small>/ ${liveState.maxHr || '—'}</small>`}</strong>
           </div>
           <div class="lw-metric">
             <span class="small muted">Calories</span>
@@ -200,8 +200,8 @@ export function renderLiveWatchOverlayHTML(liveState, hrHist = [], pendingCmd = 
           <strong style="color:${z.color}">${liveState.hr || '—'} <small>${z.name.split(' ')[0]}</small></strong>
         </div>
         <div class="lw-bio-pill">
-          <span class="small muted">Breathing</span>
-          <strong>${liveState.resp ? `${liveState.resp} <small>br/m</small>` : '—'}</strong>
+          <span class="small muted">${liveState.resp > 0 ? 'Breathing' : 'Avg HR'}</span>
+          <strong>${liveState.resp > 0 ? `${liveState.resp} <small>br/m</small>` : `${liveState.avgHr || '—'} <small>bpm</small>`}</strong>
         </div>
         <div class="lw-bio-pill">
           <span class="small muted">Calories</span>
@@ -251,8 +251,9 @@ export class WatchLiveClient {
     this.pendingCmd = null;
     this._reconnectTimer = null;
     this._staleTimer = null;
+    this._pingTimer = null;
     this._rafId = null;
-    this._retryMs = 2000;
+    this._retryMs = 1500;
   }
 
   syncConnection() {
@@ -271,7 +272,13 @@ export class WatchLiveClient {
       const ws = new WebSocket(wsUrl);
       this.ws = ws;
       ws.addEventListener('open', () => {
-        this._retryMs = 2000;
+        this._retryMs = 1500;
+        clearInterval(this._pingTimer);
+        this._pingTimer = setInterval(() => {
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            try { this.ws.send('{"type":"ping"}'); } catch {}
+          }
+        }, 25000);
       });
       ws.addEventListener('message', (e) => {
         try {
@@ -313,6 +320,7 @@ export class WatchLiveClient {
   disconnect() {
     clearTimeout(this._reconnectTimer);
     clearTimeout(this._staleTimer);
+    clearInterval(this._pingTimer);
     this._stopClockLoop();
     if (this.ws) {
       const old = this.ws;

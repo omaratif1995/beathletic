@@ -272,6 +272,7 @@ export function normalizeWatchSession(raw) {
     vo2Run: Number(raw.vo2Run) || 0,
     vo2Bike: Number(raw.vo2Bike) || 0,
     rhr: Number(raw.rhr) || 0,
+    hrMaxRef: Number(raw.hrMaxRef) || 0,
     respAvg: Number(raw.respAvg) || 0,
     respNow: Number(raw.respNow) || 0,
     bodyBattery: Number(raw.bodyBattery) || 0,
