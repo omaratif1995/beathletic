@@ -236,8 +236,9 @@ export function renderLiveWatchOverlayHTML(liveState, hrHist = [], pendingCmd = 
  * smooth 60fps local clock interpolation, and 2-way remote commands.
  */
 export class WatchLiveClient {
-  constructor({ getLinkCode, onStateChange, onWorkoutEnd, onToast }) {
+  constructor({ getLinkCode, isPhoneWorkoutActive, onStateChange, onWorkoutEnd, onToast }) {
     this.getLinkCode = getLinkCode;
+    this.isPhoneWorkoutActive = isPhoneWorkoutActive || (() => false);
     this.onStateChange = onStateChange;
     this.onWorkoutEnd = onWorkoutEnd;
     this.onToast = onToast;
@@ -248,12 +249,18 @@ export class WatchLiveClient {
     this.hrHist = [];
     this.receivedAtMs = 0;
     this.overlayOpen = false;
+    this._minimizedKey = null;
     this.pendingCmd = null;
     this._reconnectTimer = null;
     this._staleTimer = null;
     this._pingTimer = null;
     this._rafId = null;
     this._retryMs = 1500;
+  }
+
+  _sessionKey(st) {
+    if (!st) return '';
+    return `${st.mode || 'beathletic'}:${st.act || ''}:${st.day || 0}`;
   }
 
   syncConnection() {
@@ -284,10 +291,16 @@ export class WatchLiveClient {
         try {
           const msg = JSON.parse(e.data);
           if (msg.type === 'live' && msg.state) {
+            const key = this._sessionKey(msg.state);
+            const isNewSession = !this.liveState || this._sessionKey(this.liveState) !== key;
             this.liveState = msg.state;
             this.hrHist = Array.isArray(msg.hrHist) ? msg.hrHist : this.hrHist;
             this.receivedAtMs = Date.now();
             this.pendingCmd = null;
+            // Auto-open full-screen Live View with ZERO taps on phone unless user minimized this session!
+            if (isNewSession && this._minimizedKey !== key && !this.isPhoneWorkoutActive()) {
+              this.overlayOpen = true;
+            }
             this._armStaleWatchdog();
             this.onStateChange();
             if (this.overlayOpen) this._startClockLoop();
@@ -296,6 +309,7 @@ export class WatchLiveClient {
             this.liveState = null;
             this.hrHist = [];
             this.overlayOpen = false;
+            this._minimizedKey = null;
             this.pendingCmd = null;
             this._stopClockLoop();
             this.onStateChange();
@@ -343,12 +357,14 @@ export class WatchLiveClient {
 
   openOverlay() {
     if (!this.liveState) return;
+    this._minimizedKey = null;
     this.overlayOpen = true;
     this.onStateChange();
     this._startClockLoop();
   }
 
   closeOverlay() {
+    if (this.liveState) this._minimizedKey = this._sessionKey(this.liveState);
     this.overlayOpen = false;
     this._stopClockLoop();
     this.onStateChange();

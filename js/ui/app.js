@@ -76,6 +76,7 @@ let toastTimer = null;
 
 const watchLive = new WatchLiveClient({
   getLinkCode: () => state.watchSync?.linkCode || '',
+  isPhoneWorkoutActive: () => liveActive,
   onStateChange: () => renderLiveWatchLayer(),
   onWorkoutEnd: () => {
     setTimeout(() => {
