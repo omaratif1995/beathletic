@@ -183,6 +183,34 @@ export function renderWatchInsightsSection(state) {
         .join('')}</div>`
     : '';
 
+  const coach = state.coachInsight;
+  const coachHtml = coach && Array.isArray(coach.cards) && coach.cards.length
+    ? `
+      <div class="bio-subcard coach-card">
+        <div class="bio-top" style="margin-bottom:6px">
+          <strong style="font-size:13px">✨ Biometrics Coach</strong>
+          <button type="button" id="btn-coach-refresh" class="link-btn" style="font-size:11.5px">Refresh</button>
+        </div>
+        <div class="coach-list">
+          ${coach.cards.map((c) => `
+            <div class="coach-item">
+              <div class="coach-item-head">
+                <span class="coach-tag">${esc(c.tag)}</span>
+                <strong>${esc(c.title)}</strong>
+              </div>
+              <div class="small muted">${esc(c.body)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `
+    : `
+      <div class="bio-subcard coach-card" style="display:flex; align-items:center; justify-content:space-between; gap:8px">
+        <div class="small muted">✨ Ready to analyze your biometrics across saved workouts.</div>
+        <button type="button" id="btn-coach-refresh" class="btn btn-secondary btn-sm watch-action-btn">Analyze</button>
+      </div>
+    `;
+
   return `
     <section class="card watch-card">
       <div class="watch-head">
@@ -275,6 +303,9 @@ export function renderWatchInsightsSection(state) {
         ${liftHtml}
       </div>
 
+      <!-- AI / Smart Biometrics Coach Insights -->
+      ${coachHtml}
+
       <!-- Recent Saved Watch Sessions Comparison -->
       <div class="bio-subcard">
         <div class="bio-top" style="margin-bottom:6px">
@@ -339,17 +370,61 @@ export async function syncFromWatchRelay(state, fetchImpl = fetch) {
 }
 
 /**
+ * Requests structured Biometrics Coach insights from Cloudflare Worker
+ * (uses Gemini 2.5 Flash when GEMINI_API_KEY secret is set, with Smart Coach fallback).
+ */
+export async function refreshCoachInsights(state, fetchImpl = fetch) {
+  const code = normalizeLinkCode(state.watchSync?.linkCode || '');
+  const bios = [...(state.biometrics || [])].sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-14);
+  if (!isValidLinkCode(code) || !bios.length) return { ok: false, skipped: true };
+  try {
+    const resp = await fetchImpl(`${SYNC_RELAY_BASE}/v1/coach/${code}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessions: bios })
+    });
+    if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
+    const data = await resp.json();
+    if (!data?.ok || !Array.isArray(data.cards)) return { ok: false, error: 'Bad response' };
+    state.coachInsight = {
+      engine: data.engine || 'smart-coach',
+      generatedAt: data.generatedAt || new Date().toISOString(),
+      headline: data.headline || '',
+      cards: data.cards
+    };
+    return { ok: true, insight: state.coachInsight };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Offline' };
+  }
+}
+
+/**
  * Wires the minimal Link Watch modal & refresh action.
  */
 export function bindWatchInsightsEvents({ container, state, saveState, showToast, openModal, closeModal, onRefresh }) {
   container.querySelector('#btn-watch-refresh')?.addEventListener('click', async () => {
     const res = await syncFromWatchRelay(state);
     if (res.ok) {
+      if (res.added > 0 || !state.coachInsight) {
+        await refreshCoachInsights(state);
+      }
       saveState(state);
       showToast(res.added > 0 ? `⌚ Synced ${res.added} new workout${res.added === 1 ? '' : 's'}` : 'Up to date');
       onRefresh();
     } else {
       showToast('No internet right now');
+    }
+  });
+
+  container.querySelector('#btn-coach-refresh')?.addEventListener('click', async () => {
+    showToast('Analyzing biometrics…');
+    const res = await refreshCoachInsights(state);
+    if (res.ok) {
+      saveState(state);
+      showToast('✨ Biometrics insights updated');
+      onRefresh();
+    } else {
+      showToast('Could not analyze right now');
     }
   });
 

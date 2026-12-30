@@ -12,10 +12,16 @@ import {
   formatLinkCode,
   isValidLinkCode,
   normalizeLinkCode,
+  refreshCoachInsights,
   renderTodayReadinessStrip,
   renderWatchInsightsSection,
   syncFromWatchRelay
 } from '../js/ui/insights_ui.js';
+import {
+  WATCH_EX_IDS,
+  renderLiveWatchBanner,
+  renderLiveWatchOverlayHTML
+} from '../js/ui/live_watch_ui.js';
 
 // 1. Link Code validation & formatting
 {
@@ -134,4 +140,42 @@ import {
   assert.throws(() => parseGarminFitBuffer(new ArrayBuffer(8)));
 }
 
-console.log('ALL BEATHLETIC v1.8 AUTO-SYNC & INSIGHTS TESTS PASSED!');
+// 6. Live Watch Companion rendering (BeAthletic CrossFit + Native Garmin StairMaster) & Coach API
+{
+  assert.equal(WATCH_EX_IDS.length, 63);
+  const crossfitSnap = {
+    mode: 'beathletic', act: 'Sandbag & Push-Up', hr: 152, avgHr: 141, maxHr: 168,
+    zone: 4, resp: 23, cal: 210, el: 840, rem: 28, tot: 45, st: 1, day: 3, seg: 10, segN: 42,
+    ex: 51, nex: 45, kind: 1, kg: 15
+  };
+  const banner = renderLiveWatchBanner(crossfitSnap);
+  assert.ok(banner.includes('152 bpm') && banner.includes('Z4 Hard'));
+  const cfHtml = renderLiveWatchOverlayHTML(crossfitSnap, [120, 136, 148, 152]);
+  assert.ok(cfHtml.includes('Sandbag Squat') && cfHtml.includes('15 kg') && cfHtml.includes('Pause') && !cfHtml.includes('NaN'));
+
+  const stairSnap = {
+    mode: 'garmin', act: 'Stair Stepper', hr: 161, avgHr: 149, maxHr: 165,
+    zone: 4, resp: 26, cal: 310, el: 1200, st: 1, fl: 42, cad: 68
+  };
+  const stHtml = renderLiveWatchOverlayHTML(stairSnap, [132, 145, 158, 161]);
+  assert.ok(stHtml.includes('Stair Stepper') && stHtml.includes('161') && stHtml.includes('Floors') && stHtml.includes('42') && !stHtml.includes('NaN'));
+
+  const st = structuredClone(DEFAULT_STATE);
+  st.watchSync.linkCode = 'K7M9P4X2';
+  mergeWatchSessions(st, buildDemoInstinctSessions());
+  const coachRes = await refreshCoachInsights(st, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      engine: 'smart-coach',
+      headline: 'Strong aerobic trend',
+      cards: [{ tag: 'Heart Health', title: 'HRR Improving', body: 'Drop improved +11 bpm.' }]
+    })
+  }));
+  assert.equal(coachRes.ok, true);
+  assert.equal(st.coachInsight.cards.length, 1);
+  assert.ok(renderWatchInsightsSection(st).includes('HRR Improving'));
+}
+
+console.log('ALL BEATHLETIC v1.9 LIVE COMPANION & AI COACH TESTS PASSED!');

@@ -36,10 +36,16 @@ import { NEWS, VERSION } from '../version.js';
 import { getExerciseMeta, renderExerciseAnimation } from './animations.js';
 import {
   bindWatchInsightsEvents,
+  refreshCoachInsights,
   renderTodayReadinessStrip,
   renderWatchInsightsSection,
   syncFromWatchRelay
 } from './insights_ui.js';
+import {
+  WatchLiveClient,
+  renderLiveWatchBanner,
+  renderLiveWatchOverlayHTML
+} from './live_watch_ui.js';
 
 // =========================================================
 // APPLICATION STATE
@@ -63,9 +69,45 @@ const phasePillEl = document.getElementById('btn-phase-pill');
 const envPillEl = document.getElementById('btn-env-pill');
 const modalBackdrop = document.getElementById('modal-backdrop');
 const modalContent = document.getElementById('modal-content');
+const liveWatchOverlayEl = document.getElementById('live-watch-overlay');
 const toastEl = document.getElementById('toast');
 
 let toastTimer = null;
+
+const watchLive = new WatchLiveClient({
+  getLinkCode: () => state.watchSync?.linkCode || '',
+  onStateChange: () => renderLiveWatchLayer(),
+  onWorkoutEnd: () => {
+    setTimeout(() => {
+      autoPullWatchSync(true).catch(() => {});
+    }, 1800);
+  },
+  onToast: (m) => showToast(m)
+});
+
+function renderLiveWatchLayer() {
+  // 1. Update inline banner slot if present on current screen
+  const slot = document.getElementById('live-watch-banner-slot');
+  if (slot) {
+    slot.innerHTML = (!watchLive.overlayOpen && !liveActive) ? renderLiveWatchBanner(watchLive.liveState) : '';
+    document.getElementById('btn-open-live-watch')?.addEventListener('click', () => watchLive.openOverlay());
+  }
+  // 2. Update full-screen live watch companion overlay
+  if (!liveWatchOverlayEl) return;
+  if (watchLive.overlayOpen && watchLive.liveState && !liveActive) {
+    liveWatchOverlayEl.innerHTML = renderLiveWatchOverlayHTML(watchLive.liveState, watchLive.hrHist, watchLive.pendingCmd);
+    liveWatchOverlayEl.classList.remove('hidden');
+    document.body.classList.add('live-watch-open');
+    document.getElementById('btn-lw-min')?.addEventListener('click', () => watchLive.closeOverlay());
+    liveWatchOverlayEl.querySelectorAll('[data-lw-cmd]').forEach((btn) => {
+      btn.addEventListener('click', () => watchLive.sendCmd(btn.dataset.lwCmd));
+    });
+  } else {
+    liveWatchOverlayEl.classList.add('hidden');
+    liveWatchOverlayEl.innerHTML = '';
+    document.body.classList.remove('live-watch-open');
+  }
+}
 
 // Keep --app-h locked to the exact real visible height on Android Chrome, Samsung & iOS Safari!
 function syncVisualViewport() {
@@ -310,6 +352,7 @@ function renderToday() {
   const saved = state.live?.version === VERSION && Date.now() - state.live.at < 3 * 3600 * 1000 ? state.live : null;
 
   mainEl.innerHTML = `
+    <div id="live-watch-banner-slot"></div>
     ${renderUpdateCard()}
     ${renderTodayReadinessStrip(state)}
     ${saved ? `
@@ -401,6 +444,7 @@ function renderToday() {
     if (wc) wc.scrollIntoView({ behavior: 'smooth', block: 'start' });
     else window.scrollTo({ top: 0, behavior: 'instant' });
   });
+  renderLiveWatchLayer();
 }
 
 /** Ends the live player. Workouts of the 7-day program save themselves. */
@@ -568,6 +612,7 @@ async function autoPullWatchSync(force = false) {
   lastAutoSyncMs = now;
   const res = await syncFromWatchRelay(state);
   if (res.ok && (res.added > 0 || res.updated > 0)) {
+    await refreshCoachInsights(state);
     saveState(state);
     if (!liveActive) {
       render();
@@ -577,12 +622,16 @@ async function autoPullWatchSync(force = false) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') {
+    watchLive.disconnect();
+    return;
+  }
   runner.onVisible();
   // An installed app can stay open for days, so look for a new version & watch workouts on resume.
   if (!liveActive) {
     swReg?.update().catch(() => {});
     autoPullWatchSync(false).catch(() => {});
+    watchLive.syncConnection();
   }
 });
 
@@ -1513,6 +1562,7 @@ function renderMe() {
   const envObj = ENVIRONMENTS[state.settings.environment] || ENVIRONMENTS.gym_rig;
 
   mainEl.innerHTML = `
+    <div id="live-watch-banner-slot"></div>
     <section class="stats-grid">
       <div class="stat-box"><div class="stat-value">${state.history.length}</div><div class="stat-label">Workouts Done</div></div>
       <div class="stat-box"><div class="stat-value" style="color:var(--cyan)">${escapeHTML(state.benchmarks.strictPullups || '4')}</div><div class="stat-label">Strict Pull-Ups</div></div>
@@ -1635,8 +1685,12 @@ function renderMe() {
     showToast,
     openModal,
     closeModal,
-    onRefresh: () => render()
+    onRefresh: () => {
+      watchLive.syncConnection();
+      render();
+    }
   });
+  renderLiveWatchLayer();
 
   document.getElementById('btn-me-phase')?.addEventListener('click', () => openPhaseModal());
   document.getElementById('btn-me-env')?.addEventListener('click', () => openEnvironmentModal());
@@ -1989,8 +2043,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 render();
 
-// Automatic silent Garmin Watch sync pull on app start
+// Automatic silent Garmin Watch sync pull + real-time Live Companion socket on app start
 autoPullWatchSync(true).catch(() => {});
+watchLive.syncConnection();
 
 // Say once what is new after an update.
 const lastVersion = localStorage.getItem('forge_version');

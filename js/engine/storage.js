@@ -28,6 +28,7 @@ export const DEFAULT_STATE = {
     linkCode: '',             // 8-char watch pairing code (e.g. K7M9P4X2)
     lastSyncAt: null
   },
+  coachInsight: null,         // Cached AI/Smart Biometrics Coach analysis from saved sessions
   weights: {},                // Last kettlebell/sandbag weight per exercise (kg)
   fbSwaps: { date: '', days: {} }, // Swaps inside today's 7-day program workout
   live: null,                 // Unfinished workout, so it can be continued after a phone call
@@ -57,6 +58,7 @@ export function loadState() {
       history: Array.isArray(parsed.history) ? parsed.history : [],
       biometrics: Array.isArray(parsed.biometrics) ? parsed.biometrics : [],
       watchSync: { ...DEFAULT_STATE.watchSync, ...(parsed.watchSync || {}) },
+      coachInsight: parsed.coachInsight || null,
       weights: { ...(parsed.weights || {}) },
       fbSwaps: { ...DEFAULT_STATE.fbSwaps, ...(parsed.fbSwaps || {}) },
       live: parsed.live || null,
@@ -104,6 +106,7 @@ export function importStateJSON(jsonString) {
     history: data.history,
     biometrics: Array.isArray(data.biometrics) ? data.biometrics : [],
     watchSync: { ...DEFAULT_STATE.watchSync, ...(data.watchSync || {}) },
+    coachInsight: data.coachInsight || null,
     weights: { ...(data.weights || {}) },
     fbSwaps: { date: '', days: {} },
     live: null,

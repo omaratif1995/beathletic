@@ -971,6 +971,289 @@ body[data-tab="today"] #btn-env-pill { display: none; }
   border-top: none;
 }
 
+/* Coach Insights Cards */
+.coach-card {
+  border-color: rgba(200, 255, 46, 0.28);
+  background: linear-gradient(180deg, rgba(200, 255, 46, 0.05), var(--bg-elevated));
+}
+.coach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.coach-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+.coach-item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.coach-item-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.coach-tag {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* =========================================================
+   LIVE WATCH COMPANION BANNER & FULL-SCREEN 60FPS OVERLAY
+   ========================================================= */
+.live-watch-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.14), rgba(22, 32, 51, 0.96));
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  box-shadow: var(--shadow);
+  text-align: left;
+  margin-bottom: 10px;
+}
+.live-pulse-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  box-shadow: 0 0 10px currentColor;
+  animation: lwPulse 1.5s infinite ease-in-out;
+}
+@keyframes lwPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+.live-banner-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.live-banner-copy strong { font-size: 13.5px; }
+.live-banner-cta {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+body.live-watch-open { overflow: hidden; }
+.live-watch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: #080c13;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(12px + var(--safe-top)) 14px calc(18px + var(--safe-bottom));
+}
+.lw-shell {
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.lw-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lw-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.lw-title-wrap strong { font-size: 15px; }
+.lw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.lw-phase-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+.lw-phase-tag {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.lw-phase-tag.work   { background: var(--accent-dim); color: var(--accent); }
+.lw-phase-tag.rest   { background: var(--cyan-dim); color: var(--cyan); }
+.lw-phase-tag.paused { background: var(--amber-dim); color: var(--amber); }
+
+.lw-clock {
+  font-size: 40px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.lw-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+.lw-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+.lw-stage-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.lw-ex-name { font-size: 18px; font-weight: 850; }
+
+.lw-bio-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.lw-bio-pill {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lw-bio-pill strong {
+  font-size: 17px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.lw-bio-pill small { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+
+.lw-curve-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+}
+.live-hr-svg {
+  width: 100%;
+  height: 58px;
+  display: block;
+}
+
+.lw-controls {
+  display: flex;
+  gap: 8px;
+}
+.lw-controls .btn { min-height: 48px; font-weight: 800; }
+
+/* Native Garmin Activity (StairMaster / Running / Cardio) Clean Hero */
+.lw-garmin-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0 8px;
+}
+.lw-hr-ring {
+  width: 184px;
+  height: 184px;
+  border-radius: 999px;
+  border: 5px solid var(--cyan);
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.08), var(--bg-inset));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.lw-hr-big {
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.lw-hr-unit { font-size: 12px; font-weight: 800; color: var(--text-muted); letter-spacing: 0.1em; }
+.lw-zone-pill {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.lw-zone-strip {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.lw-zone-strip span {
+  height: 7px;
+  border-radius: 999px;
+  opacity: 0.24;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.lw-zone-strip span.on {
+  opacity: 1;
+  transform: scaleY(1.45);
+}
+.lw-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.lw-metric {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.lw-metric strong {
+  font-size: 23px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.lw-metric small { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+
 .readiness-box {
   display: flex;
   align-items: center;
