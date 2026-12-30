@@ -2,7 +2,7 @@
 // The app opens from the phone's own copy, so weak signal in the gym does not matter.
 // A new version is downloaded in the background. It starts when "Update" is tapped, or by itself
 // the next time the app is opened after it was fully closed.
-const VERSION = 'dca3fa3ab5';
+const VERSION = '51466f011e';
 const CODE_CACHE = `forge-code-${VERSION}`;
 const MEDIA_CACHE = 'forge-media';
 const CODE = [
@@ -14,13 +14,16 @@ const CODE = [
   "./js/data/fullbody.js",
   "./js/data/program.js",
   "./js/engine/coach.js",
+  "./js/engine/fit_parser.js",
   "./js/engine/fullbody.js",
+  "./js/engine/insights.js",
   "./js/engine/session.js",
   "./js/engine/storage.js",
   "./js/engine/timer.js",
   "./js/engine/voice.js",
   "./js/ui/animations.js",
   "./js/ui/app.js",
+  "./js/ui/insights_ui.js",
   "./js/version.js"
 ];
 // File -> fingerprint. Only files whose fingerprint changed are downloaded again.

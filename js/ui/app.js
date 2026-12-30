@@ -34,6 +34,12 @@ import { WorkoutTimer } from '../engine/timer.js';
 import { VoiceCoach } from '../engine/voice.js';
 import { NEWS, VERSION } from '../version.js';
 import { getExerciseMeta, renderExerciseAnimation } from './animations.js';
+import {
+  bindWatchInsightsEvents,
+  pullFromSyncEndpoint,
+  renderTodayReadinessStrip,
+  renderWatchInsightsSection
+} from './insights_ui.js';
 
 // =========================================================
 // APPLICATION STATE
@@ -305,6 +311,7 @@ function renderToday() {
 
   mainEl.innerHTML = `
     ${renderUpdateCard()}
+    ${renderTodayReadinessStrip(state)}
     ${saved ? `
       <section class="card resume-card">
         <div><strong>${escapeHTML(FULLBODY_DAYS[saved.day - 1].title)} is not finished</strong></div>
@@ -387,6 +394,13 @@ function renderToday() {
   });
   bindInstallCard();
   on('#btn-update', applyUpdate);
+  on('#btn-today-readiness', () => {
+    activeTab = 'me';
+    render();
+    const wc = mainEl.querySelector('.watch-card');
+    if (wc) wc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  });
 }
 
 /** Ends the live player. Workouts of the 7-day program save themselves. */
@@ -1487,6 +1501,8 @@ function renderMe() {
       <div class="stat-box"><div class="stat-value" style="color:var(--amber)">${greenRate}</div><div class="stat-label">Good Back Days</div></div>
     </section>
 
+    ${renderWatchInsightsSection(state)}
+
     <section class="card" style="display:flex; flex-direction:column; gap:9px">
       <div class="plan-day" style="margin:0">
         <div style="min-width:0">
@@ -1593,6 +1609,16 @@ function renderMe() {
     </section>
   `;
 
+  bindWatchInsightsEvents({
+    container: mainEl,
+    state,
+    saveState,
+    showToast,
+    openModal,
+    closeModal,
+    onRefresh: () => render()
+  });
+
   document.getElementById('btn-me-phase')?.addEventListener('click', () => openPhaseModal());
   document.getElementById('btn-me-env')?.addEventListener('click', () => openEnvironmentModal());
   document.getElementById('btn-log-past')?.addEventListener('click', () => openPastLogModal());
@@ -1612,7 +1638,9 @@ function renderMe() {
 
   mainEl.querySelectorAll('[data-del-log]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.history = state.history.filter((h) => h.id !== btn.dataset.delLog);
+      const delId = btn.dataset.delLog;
+      state.history = state.history.filter((h) => h.id !== delId);
+      state.biometrics = (state.biometrics || []).filter((b) => b.id !== delId);
       saveState(state);
       showToast('Workout removed');
       renderMe();
@@ -1941,6 +1969,19 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 render();
+
+// Background Garmin Watch sync pull when an HTTPS Sync URL is configured
+if (state.watchSync?.endpoint) {
+  pullFromSyncEndpoint(state).then((res) => {
+    if (res.ok && (res.added > 0 || res.updated > 0)) {
+      saveState(state);
+      if (!liveActive) {
+        render();
+        showToast(`⌚ Synced ${res.added} new watch session${res.added === 1 ? '' : 's'}`);
+      }
+    }
+  }).catch(() => {});
+}
 
 // Say once what is new after an update.
 const lastVersion = localStorage.getItem('forge_version');

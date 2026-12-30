@@ -872,3 +872,176 @@ body[data-tab="today"] #btn-env-pill { display: none; }
 .kg-btn { width: 44px; height: 40px; border-radius: 10px; background: var(--bg-card-hover); border: 1px solid var(--border-strong); font-size: 20px; font-weight: 800; }
 .live-side { text-align: center; font-size: 15px; font-weight: 800; color: var(--cyan); }
 .update-card { border-color: var(--accent); }
+
+/* =========================================================
+   GARMIN WATCH SYNC & BIOMETRICS INSIGHTS (DARK-MODE CHARTS)
+   ========================================================= */
+.readiness-strip {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+}
+.readiness-badge {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 2.5px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-inset);
+}
+.readiness-strip-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.readiness-strip-copy strong { font-size: 13.5px; }
+.readiness-strip-copy .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: rgba(34, 211, 238, 0.28);
+}
+
+.readiness-box {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+}
+.readiness-ring {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.factor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.factor-chip {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.factor-chip strong { color: var(--text); font-weight: 750; }
+.factor-chip.good { border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); }
+.factor-chip.warn { border-color: rgba(251, 191, 36, 0.38); background: rgba(251, 191, 36, 0.08); }
+.factor-chip.low  { border-color: rgba(251, 113, 133, 0.42); background: rgba(251, 113, 133, 0.1); }
+
+.bio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bio-tile {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.bio-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.bio-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.bio-num {
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.bio-num small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.spark-svg {
+  width: 100%;
+  height: 36px;
+  display: block;
+  margin-top: 2px;
+}
+
+.bio-subcard {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 11px;
+}
+.hz-bar {
+  display: flex;
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-inset);
+  gap: 2px;
+}
+.hz-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+}
+.hz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.hz-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hz-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}

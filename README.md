@@ -13,6 +13,7 @@ Phone app for functional athleticism and cross-fitness training: open it, press 
 - **Guided workout:** clock, commercial-safe open-source voice lines (all under 4.5s so music/audiobooks aren't stopped
   on Android), "switch sides" cues, remembered weights, swap for busy equipment, and resume after a break.
 - **My own:** custom dynamic coach (focus, level, muscle recovery) and 2–6 day static plans. **Timer** and **Me** tabs.
+- **Garmin Watch Sync & Insights:** pairs with the standalone BeAthletic Garmin Connect IQ watch app (or imports raw Garmin `.FIT` activity files offline) to display Daily Readiness, VO2 Max, Resting HR, 1-min HR Recovery, 5-Zone HR mix, Breathing Rate, SpO2, and Cardio Efficiency trends.
 
 ## Where things are
 - `js/data/fullbody.js` — the 7 days, rounds per length, starting weights, joints per mobility move
@@ -36,6 +37,7 @@ MODE= bash tools/pictures/sheet.sh <folder> 3 cat_cow childs_pose         # fina
 python serve.py                    # http://localhost:8095
 node tests/test_coach.mjs
 node tests/test_fullbody.mjs
+node tests/test_insights.mjs
 python tools_make_sw.py            # always last before a push: phones only update when sw.js changes
 ```
 Before each push raise `VERSION` and rewrite `NEWS` in `js/version.js`. Edit `sw.template.js`, never `sw.js`.

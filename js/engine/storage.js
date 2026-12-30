@@ -1,4 +1,4 @@
-// Offline-first LocalStorage state management + JSON backup export/import
+// Offline-first LocalStorage state management + JSON backup export/import + Garmin Watch sync state
 
 const STORAGE_KEY = 'forge_athletic_state_v1';
 
@@ -22,11 +22,17 @@ export const DEFAULT_STATE = {
     airBike10MinCal: '',
     sorensenHoldSec: ''
   },
-  history: [],                // Logged workouts
+  history: [],                // Logged workouts (phone + synced Garmin watch workouts)
+  biometrics: [],             // Time-series physiological snapshots from Garmin Watch (HR, VO2, breathing, Body Battery, etc.)
+  watchSync: {
+    endpoint: '',             // Custom HTTPS sync URL or GitHub Gist raw/API URL
+    token: '',                // Optional Bearer token (stored locally on device only)
+    lastSyncAt: null,
+    demoLoaded: false
+  },
   weights: {},                // Last kettlebell/sandbag weight per exercise (kg)
   fbSwaps: { date: '', days: {} }, // Swaps inside today's 7-day program workout
   live: null,                 // Unfinished workout, so it can be continued after a phone call
-  // Transient per-day session progress (checked blocks & manual swaps)
   todayProgress: {
     dateISO: '',
     archetypeId: '',
@@ -51,6 +57,8 @@ export function loadState() {
       settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
       benchmarks: { ...DEFAULT_STATE.benchmarks, ...(parsed.benchmarks || {}) },
       history: Array.isArray(parsed.history) ? parsed.history : [],
+      biometrics: Array.isArray(parsed.biometrics) ? parsed.biometrics : [],
+      watchSync: { ...DEFAULT_STATE.watchSync, ...(parsed.watchSync || {}) },
       weights: { ...(parsed.weights || {}) },
       fbSwaps: { ...DEFAULT_STATE.fbSwaps, ...(parsed.fbSwaps || {}) },
       live: parsed.live || null,
@@ -76,9 +84,13 @@ export function saveState(state) {
 export function exportStateJSON(state) {
   const payload = {
     app: 'beathletic',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    data: state
+    data: {
+      ...state,
+      // Never leak auth tokens inside shared JSON backups
+      watchSync: { ...state.watchSync, token: '' }
+    }
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -93,6 +105,8 @@ export function importStateJSON(jsonString) {
     settings: { ...DEFAULT_STATE.settings, ...data.settings },
     benchmarks: { ...DEFAULT_STATE.benchmarks, ...(data.benchmarks || {}) },
     history: data.history,
+    biometrics: Array.isArray(data.biometrics) ? data.biometrics : [],
+    watchSync: { ...DEFAULT_STATE.watchSync, ...(data.watchSync || {}) },
     weights: { ...(data.weights || {}) },
     fbSwaps: { date: '', days: {} },
     live: null,
