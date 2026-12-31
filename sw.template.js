@@ -5,6 +5,9 @@
 const VERSION = '__CODE_VERSION__';
 const CODE_CACHE = `forge-code-${VERSION}`;
 const MEDIA_CACHE = 'forge-media';
+// Other apps live on the same address and share its cache storage: touch only the caches of this app.
+// Its cache names start with "forge-"; up to version 1.4 they started with "fitx-".
+const isOwn = (key) => key.startsWith('forge-') || key.startsWith('fitx-');
 const CODE = __CODE__;
 // File -> fingerprint. Only files whose fingerprint changed are downloaded again.
 const MEDIA = __MEDIA__;
@@ -47,15 +50,15 @@ self.addEventListener('install', (event) => {
       if (!res.ok) throw new Error(`${p}: ${res.status}`);
       await cache.put(abs(p), res);
     }));
-    // Older legacy releases have no Update button or use an older cache prefix, so replace them at once.
+    // Older legacy releases ("fitx-") have no Update button or use an older cache prefix, so replace them at once.
     const old = await caches.keys();
-    if (old.some((k) => !k.startsWith('forge-code-') && !k.startsWith('forge-media'))) await self.skipWaiting();
+    if (old.some((k) => k.startsWith('fitx-'))) await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CODE_CACHE && !key.startsWith('forge-media')) await caches.delete(key);
+    for (const key of await caches.keys()) if (isOwn(key) && key !== CODE_CACHE && !key.startsWith('forge-media')) await caches.delete(key);
     await self.clients.claim();
   })());
 });
