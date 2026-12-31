@@ -2,7 +2,7 @@
 // The app opens from the phone's own copy, so weak signal in the gym does not matter.
 // A new version is downloaded in the background. It starts when "Update" is tapped, or by itself
 // the next time the app is opened after it was fully closed.
-const VERSION = '4af6e5a547';
+const VERSION = '9bf7ce97cf';
 const CODE_CACHE = `forge-code-${VERSION}`;
 const MEDIA_CACHE = 'forge-media';
 const CODE = [
@@ -96,7 +96,7 @@ const MEDIA = {
   "./assets/audio/ex/wall_ball.mp3": "6b2b6be8",
   "./assets/audio/ex/wall_walk.mp3": "c3a20a35",
   "./assets/audio/ex/weighted_pullup.mp3": "c3dcd278",
-  "./assets/audio/ex/wrist_rocks.mp3": "b7b578bd",
+  "./assets/audio/ex/wrist_rocks.mp3": "20ae2f52",
   "./assets/audio/get_ready.mp3": "a05c0d16",
   "./assets/audio/go.mp3": "1201eb05",
   "./assets/audio/halfway.mp3": "ea83c534",
@@ -176,7 +176,7 @@ const MEDIA = {
   "./assets/exercises/wall_ball.webp": "0bf47a5d",
   "./assets/exercises/wall_walk.webp": "fa7445f2",
   "./assets/exercises/weighted_pullup.webp": "97355f98",
-  "./assets/exercises/wrist_rocks.webp": "acc9b318",
+  "./assets/exercises/wrist_rocks.webp": "012e0aef",
   "./assets/icons/apple-180.png": "b49ad901",
   "./assets/icons/icon-192.png": "0fceaa4f",
   "./assets/icons/icon-512.png": "9fc26c16"

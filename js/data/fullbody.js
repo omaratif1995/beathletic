@@ -37,7 +37,7 @@ export const FULLBODY_DAYS = [
 // Done one arm or leg at a time: the set is longer and the voice says "switch sides" halfway.
 export const ONE_SIDED = new Set([
   'kb_row', 'half_kneeling_kb_press', 'bulgarian_split_squat', 'suitcase_carry',
-  'tspine_rotation', 'greatest_stretch', 'ankle_rock', 'chest_stretch', 'hip_9090'
+  'wrist_rocks', 'tspine_rotation', 'greatest_stretch', 'ankle_rock', 'chest_stretch', 'hip_9090'
 ]);
 
 // Careful first weights (kg). The app then remembers the last weight used.
@@ -92,7 +92,7 @@ export const PLAIN_NAMES = {
   c2_rower_intervals: 'Rower', c2_rower_z2: 'Easy Rower', air_bike_intervals: 'Air Bike', air_bike_z2: 'Easy Air Bike',
   kb_swing: 'Kettlebell Swing', wall_ball: 'Wall Ball', battle_ropes: 'Battle Ropes', burpee_stepback: 'Step-Back Burpee',
   sandbag_carry: 'Sandbag Carry', suitcase_carry: 'One-Hand Carry',
-  neck_circles: 'Neck', arm_circles: 'Arm Circles', wrist_rocks: 'Wrists & Elbows', cat_cow: 'Cat-Cow', tspine_rotation: 'Upper-Back Rotation',
+  neck_circles: 'Neck', arm_circles: 'Arm Circles', wrist_rocks: 'Bird-Dog Tuck', cat_cow: 'Cat-Cow', tspine_rotation: 'Upper-Back Rotation',
   greatest_stretch: 'Lunge & Reach', ankle_rock: 'Ankle Rocks', deep_squat_hold: 'Deep Squat Hold', down_dog: 'Down Dog',
   childs_pose: 'Child’s Pose', chest_stretch: 'Chest Stretch', hip_9090: 'Hip Stretch'
 };
