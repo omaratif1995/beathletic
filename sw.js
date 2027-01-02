@@ -2,7 +2,7 @@
 // The app opens from the phone's own copy, so weak signal in the gym does not matter.
 // A new version is downloaded in the background. It starts when "Update" is tapped, or by itself
 // the next time the app is opened after it was fully closed.
-const VERSION = 'b9b9f7b5d1';
+const VERSION = '28a7de69c6';
 const CODE_CACHE = `forge-code-${VERSION}`;
 const MEDIA_CACHE = 'forge-media';
 // Other apps live on the same address and share its cache storage: touch only the caches of this app.
@@ -130,7 +130,7 @@ const MEDIA = {
   "./assets/exercises/box_step_up.webp": "8939568e",
   "./assets/exercises/bulgarian_split_squat.webp": "0e2b607e",
   "./assets/exercises/burpee_stepback.webp": "c0974d7b",
-  "./assets/exercises/c2_rower.webp": "6559fd38",
+  "./assets/exercises/c2_rower.webp": "09b8da15",
   "./assets/exercises/cat_cow.webp": "d4e9fa0f",
   "./assets/exercises/chest_stretch.webp": "14073c52",
   "./assets/exercises/childs_pose.webp": "621613c3",
@@ -161,25 +161,25 @@ const MEDIA = {
   "./assets/exercises/neck_circles.webp": "f602f3fa",
   "./assets/exercises/pallof_press.webp": "126b8ff4",
   "./assets/exercises/pushup_standard.webp": "f6b2cdb2",
-  "./assets/exercises/rig_hang.webp": "5eaf3a9b",
+  "./assets/exercises/rig_hang.webp": "72b5d9c4",
   "./assets/exercises/ring_dip.webp": "8bd70cf0",
   "./assets/exercises/ring_pushup.webp": "37d30fe5",
   "./assets/exercises/ring_row.webp": "9acef2ce",
   "./assets/exercises/rope_climb.webp": "097661aa",
-  "./assets/exercises/sandbag_carry.webp": "22aa80e0",
+  "./assets/exercises/sandbag_carry.webp": "f191cbfb",
   "./assets/exercises/sandbag_clean.webp": "669d7ea4",
-  "./assets/exercises/sandbag_squat.webp": "bbc9863b",
+  "./assets/exercises/sandbag_squat.webp": "afc526f7",
   "./assets/exercises/scap_pullup.webp": "1fb74649",
-  "./assets/exercises/shoulder_band_prep.webp": "a927a063",
+  "./assets/exercises/shoulder_band_prep.webp": "67254809",
   "./assets/exercises/spine_decompression.webp": "292f4064",
-  "./assets/exercises/strict_pullup.webp": "13f50d10",
+  "./assets/exercises/strict_pullup.webp": "ebc9d39a",
   "./assets/exercises/suitcase_carry.webp": "0ce2fafc",
   "./assets/exercises/toes_to_bar.webp": "a7524727",
   "./assets/exercises/tspine_rotation.webp": "3ce6d433",
   "./assets/exercises/wall_ball.webp": "0bf47a5d",
   "./assets/exercises/wall_walk.webp": "fa7445f2",
   "./assets/exercises/weighted_pullup.webp": "97355f98",
-  "./assets/exercises/wrist_rocks.webp": "012e0aef",
+  "./assets/exercises/wrist_rocks.webp": "495ee77d",
   "./assets/icons/apple-180.png": "b49ad901",
   "./assets/icons/icon-192.png": "0fceaa4f",
   "./assets/icons/icon-512.png": "9fc26c16"
